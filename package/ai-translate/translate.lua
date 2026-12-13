@@ -24,36 +24,65 @@ local function log(s)
     if f then f:write(os.date("%m-%d %H:%M:%S "), string.format("[%.1fs] ", elapsed()), s, "\n"); f:close() end
 end
 
--- NickelMenu 的對話框不會自動換行，所以自己換行。
--- 寬度單位：英數字 1 格、中文等全形字 2 格；Forma 一行約可放 72 格，留點餘裕。
-local WRAP = 62
+-- 對話框的寬度會依字型與內容改變，太長的行系統會再自動折一次，造成很短的殘行。
+-- 所以自己用較窄的寬度先換好行。寬度單位：英數字 1 格、中文等全形字 2 格。
+local WRAP = 44 -- 約 22 個中文字
+local HANG = 4  -- 行尾標點可以多佔的格數（最多兩個標點，例如「」。」，避免標點跑到下一行開頭）
+
+local function chars_of(s)
+    local t = {}
+    for ch in s:gmatch("[^\128-\191][\128-\191]*") do t[#t + 1] = ch end
+    return t
+end
+local function set_of(s)
+    local t = {}
+    for _, ch in ipairs(chars_of(s)) do t[ch] = true end
+    return t
+end
+-- 不可放在行首的字（句讀、右括號、右引號）；不可放在行尾的字（左括號、左引號）
+local NO_START = set_of("，。、！？；：」』）》〉】…—,.!?;:)]}")
+NO_START['"'] = true; NO_START["'"] = true
+local NO_END = set_of("「『（《〈【([{")
+
+local function cw(ch) return (#ch == 1) and 1 or 2 end
+local function is_word(ch) return ch ~= nil and #ch == 1 and ch:match("[%w'%-_/]") ~= nil end
+
 local function wrap_line(line)
+    local chars = chars_of(line)
     local out, cur, curw = {}, {}, 0
-    local last_space -- cur 裡最後一個空白的位置（英文盡量在空白處斷行）
-    for ch in line:gmatch("[^\128-\191][\128-\191]*") do
-        local w = (#ch == 1) and 1 or 2
-        if curw + w > WRAP and #cur > 0 then
-            if ch ~= " " and last_space and last_space > 1 then
-                local head = table.concat(cur, "", 1, last_space - 1)
-                local tail = {}
-                for i = last_space + 1, #cur do tail[#tail + 1] = cur[i] end
-                out[#out + 1] = head
-                cur, curw = tail, 0
-                for _, c in ipairs(cur) do curw = curw + ((#c == 1) and 1 or 2) end
-            else
-                out[#out + 1] = table.concat(cur)
-                cur, curw = {}, 0
-            end
-            last_space = nil
-            for i, c in ipairs(cur) do if c == " " then last_space = i end end
-            if ch == " " and #cur == 0 then goto continue end
+    -- 把 cur[1 .. keep_from-1] 輸出成一行，其餘留到下一行
+    local function flush(keep_from)
+        local head, tail = {}, {}
+        for i, c in ipairs(cur) do
+            if i < keep_from then head[#head + 1] = c else tail[#tail + 1] = c end
         end
-        cur[#cur + 1] = ch
-        curw = curw + w
-        if ch == " " then last_space = #cur end
-        ::continue::
+        while #head > 1 and NO_END[head[#head]] do table.insert(tail, 1, table.remove(head)) end
+        out[#out + 1] = (table.concat(head):gsub(" +$", ""))
+        while tail[1] == " " do table.remove(tail, 1) end
+        cur, curw = tail, 0
+        for _, c in ipairs(cur) do curw = curw + cw(c) end
     end
-    out[#out + 1] = table.concat(cur)
+    for _, ch in ipairs(chars) do
+        local w = cw(ch)
+        if curw + w <= WRAP or #cur == 0 then
+            cur[#cur + 1] = ch; curw = curw + w
+        elseif NO_START[ch] and curw + w <= WRAP + HANG then
+            cur[#cur + 1] = ch; curw = curw + w       -- 標點掛在行尾（下一個字會換到新行）
+        else
+            if is_word(ch) and is_word(cur[#cur]) then
+                -- 英文單字中間：退回到這個單字開頭再斷行（單字太長才硬切）
+                local start = #cur
+                while start > 1 and is_word(cur[start - 1]) do start = start - 1 end
+                if start > 1 and (#cur - start + 1) <= 20 then flush(start) else flush(#cur + 1) end
+            elseif NO_START[ch] and #cur > 1 then
+                flush(#cur)                            -- 標點放不下：連前一個字一起換行
+            else
+                flush(#cur + 1)
+            end
+            if not (ch == " " and #cur == 0) then cur[#cur + 1] = ch; curw = curw + w end
+        end
+    end
+    if #cur > 0 or #out == 0 then flush(#cur + 1) end
     return table.concat(out, "\n")
 end
 local function wrap(s)
@@ -136,6 +165,8 @@ local function preview(s)
     return lines[1] .. "\n" .. utf8cut(lines[2], #lines[2] - 6) .. "…」"
 end
 local function show(result)
+    -- 「註：」前面空一行（行內放一個全形空白，避免空行被對話框吃掉）
+    result = result:gsub("^%s+", ""):gsub("%s*\n[ \t]*註：", "\n　\n註："):gsub("%s*\n[ \t]*註:", "\n　\n註：")
     finish(preview(text) .. "\n────────\n" .. result)
 end
 
