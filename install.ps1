@@ -12,6 +12,11 @@ $pkg = Join-Path $PSScriptRoot 'package'
 
 function Say($msg, $color = 'Gray') { Write-Host $msg -ForegroundColor $color }
 
+# 版本
+$verFile = Join-Path $PSScriptRoot 'VERSION'
+$version = if (Test-Path $verFile) { (Get-Content $verFile -Raw).Trim() } else { '?' }
+Say "Kobo AI 翻譯 v$version" 'Cyan'
+
 # 0. 第一次使用：自動下載 NickelMenu 與 KOReader（各取官方 GitHub 最新版）
 function Get-Package($file, $repo, $pattern) {
     $dst = Join-Path $pkg $file
@@ -219,7 +224,8 @@ Say '✓ 精簡版介面：已安裝' 'Green'
 $trDst = Join-Path $adds 'ai-translate'
 New-Item -ItemType Directory -Force $trDst | Out-Null
 Copy-Item (Join-Path $pkg 'ai-translate\*') $trDst -Force
-Say '✓ 原本閱讀器的 AI 翻譯：已安裝' 'Green'
+Copy-Item $verFile (Join-Path $trDst 'VERSION') -Force -ErrorAction SilentlyContinue
+Say "✓ 原本閱讀器的 AI 翻譯：已安裝 v$version" 'Green'
 
 # 7. NickelMenu 設定：選字選單加「AI 翻譯」，隱藏底部按鈕
 $nmDir = Join-Path $adds 'nm'

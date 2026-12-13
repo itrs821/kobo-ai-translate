@@ -1,5 +1,7 @@
 # Kobo AI 翻譯
 
+目前版本：**v1.0.0**（[更新紀錄](CHANGELOG.md)）。下載穩定版請到 [Releases](https://github.com/itrs821/kobo-ai-translate/releases)。
+
 在 Kobo 原本閱讀器的選字選單加一個「**AI 翻譯**」：長按選取文字，用 Google Gemini 翻成繁體中文（台灣用語），結果直接顯示在對話框。商店買的書（有 DRM）也能用。
 
 - Windows 一鍵安裝，不用懂程式
@@ -14,13 +16,15 @@
 
 ## 安裝
 
-1. 下載這個專案：右上角綠色 **Code → Download ZIP**，解壓縮。
+1. 到 [Releases](https://github.com/itrs821/kobo-ai-translate/releases) 下載最新版的 **Source code (zip)**，解壓縮。
 2. Kobo 用 USB 接上電腦，在 Kobo 上點「**連接**」。
 3. 雙擊 **`install.bat`**。第一次會自動下載 NickelMenu 與 KOReader（約 40 MB），等出現「安裝完成」。
 4. 畫面要求時貼上你的 Gemini API key（在視窗按**滑鼠右鍵**貼上，畫面不會顯示），安裝程式會先測試 key 能不能用，再寫進 Kobo。
    想之後再填也可以直接按 Enter，照畫面提示手動編輯 `configuration.lua`。
 5. 安全移除 Kobo、拔掉 USB。Kobo 會自動安裝並重開機，完成後**再手動重開一次**。
 6. 打開任何一本書，長按選取文字 →「**AI 翻譯**」。
+
+安裝程式開頭會顯示版本；Kobo 上的 `.adds/ai-translate/VERSION` 記錄目前裝的版本。
 
 可以重複執行：已安裝的部分會略過，已填好的 API key 不會被覆蓋。
 
