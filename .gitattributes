@@ -1,0 +1,7 @@
+# Kobo 上執行的檔案必須是 LF；Windows 腳本用 CRLF
+* text=auto eol=lf
+*.bat text eol=crlf
+*.ps1 text eol=crlf
+*.mo binary
+*.so* binary
+*.png binary

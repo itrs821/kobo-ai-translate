@@ -1,0 +1,54 @@
+# Kobo AI 翻譯
+
+在 Kobo 原本閱讀器的選字選單加一個「**AI 翻譯**」：長按選取文字，用 Google Gemini 翻成繁體中文（台灣用語），結果直接顯示在對話框。商店買的書（有 DRM）也能用。
+
+- Windows 一鍵安裝，不用懂程式
+- 首頁維持原廠樣子，不多任何按鈕
+- 已在 Kobo Forma 實測；其他使用 Kobo 原廠系統的機型（Clara、Libra、Sage、Elipsa…）應該也能用
+
+## 需要準備
+
+- Kobo 閱讀器（完成開機設定、系統更新到最新）＋能傳資料的 USB 線
+- Windows 電腦（要能上網）
+- Gemini API key：到 [Google AI Studio](https://aistudio.google.com/) 登入 Google 帳號，點「Get API key」免費取得
+
+## 安裝
+
+1. 下載這個專案：右上角綠色 **Code → Download ZIP**，解壓縮。
+2. Kobo 用 USB 接上電腦，在 Kobo 上點「**連接**」。
+3. 雙擊 **`install.bat`**。第一次會自動下載 NickelMenu 與 KOReader（約 40 MB），等出現「安裝完成」。
+4. 照畫面提示，用記事本打開 Kobo 上的 `configuration.lua`，把 `PASTE-YOUR-GEMINI-API-KEY-HERE` 換成你的 key（引號保留），存檔。
+5. 安全移除 Kobo、拔掉 USB。Kobo 會自動安裝並重開機，完成後**再手動重開一次**。
+6. 打開任何一本書，長按選取文字 →「**AI 翻譯**」。
+
+可以重複執行：已安裝的部分會略過，已填好的 API key 不會被覆蓋。
+
+## 使用提醒
+
+- 需要 Wi-Fi；沒連的話會先在背景連線，等幾秒再點一次。
+- 一次選一兩句最穩，太長可能在 10 秒內翻不完。
+- 出現「忙線中」或「額度用完」是 Gemini 免費版的限制，稍後再試即可。
+- 翻譯失敗時，Kobo 上的 `.adds/ai-translate/last.log` 會記錄原因（不含 API key）。
+
+## 運作方式
+
+| 元件 | 用途 |
+|---|---|
+| [NickelMenu](https://github.com/pgaskin/NickelMenu)（自動下載） | 在選字選單加入「AI 翻譯」 |
+| [KOReader](https://github.com/koreader/koreader)（自動下載） | 借用它的 luajit 與 HTTPS 元件當翻譯引擎，不顯示入口 |
+| [Assistant](https://github.com/omer-faruq/assistant.koplugin) 外掛 `package/assistant.koplugin/` | 存放 Gemini API key 的設定檔 |
+| `package/ai-translate/` | 呼叫 Gemini 的程式：先用 `gemini-flash-lite-latest`，忙線時改用設定檔裡的模型；整個流程控制在 10 秒內 |
+| `package/nm/ai-reader` | NickelMenu 設定：加「AI 翻譯」、隱藏底部按鈕 |
+| `package/patches/` | KOReader 精簡介面（只在恢復底部按鈕、改用 KOReader 時才有作用） |
+
+安裝程式也會在 `Kobo eReader.conf` 加入 `ExcludeSyncFolders`，避免 KOReader 的檔案被當成書顯示在首頁（原設定備份為 `.bak`）。
+
+## 進階：恢復底部「AI Reader」按鈕（KOReader）
+
+編輯 Kobo 上的 `.adds/nm/ai-reader`，照檔案裡的說明改 3 行，存檔後重開機。
+
+## 授權
+
+- 本專案的程式（`install.*`、`package/ai-translate/`、`package/nm/`、`package/patches/`）：MIT，見 [LICENSE](LICENSE)
+- `package/assistant.koplugin/`：GPL-3.0，版權屬原作者，見其 [LICENSE](package/assistant.koplugin/LICENSE)
+- NickelMenu、KOReader 於安裝時從官方 GitHub 下載，依其各自授權

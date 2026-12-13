@@ -1,0 +1,10 @@
+# AI 翻譯：只在 Kobo 原本閱讀器的選字選單加一個「AI 翻譯」
+# 底部列的 NickelMenu 按鈕隱藏起來（KOReader 只當翻譯引擎，不顯示入口）
+# 想恢復按鈕：把下一行改成 #experimental:menu_main_15505_enabled:0 ，並取消下面兩行的 #
+experimental:menu_main_15505_enabled:0
+#experimental:menu_main_15505_label:AI Reader
+#menu_item:main:開始閱讀:cmd_spawn:quiet:exec /mnt/onboard/.adds/koreader/koreader.sh
+
+# 選字選單：先請 Kobo 在背景連上 Wi-Fi（已連線就什麼都不做），再用 Gemini 翻成繁體中文
+menu_item:selection:AI 翻譯:nickel_wifi:autoconnect_silent
+  chain_always:cmd_output:9900:sh /mnt/onboard/.adds/ai-translate/run.sh '{1|S|$}'

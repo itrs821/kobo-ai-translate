@@ -1,0 +1,7 @@
+# 安裝時自動下載的第三方檔案（不放進 git）
+package/KoboRoot.tgz
+package/koreader-kobo.zip
+*.part
+
+# 執行紀錄
+*.log
