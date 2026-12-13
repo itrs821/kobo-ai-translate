@@ -61,8 +61,8 @@ if (Test-Path $conf) {
     $text = [IO.File]::ReadAllText($conf)
     if ($text -notmatch '(?m)^ExcludeSyncFolders=') {
         Copy-Item $conf "$conf.bak" -Force
-        if ($text -match '(?m)^\[FeatureSettings\]\r?\n') {
-            $text = [regex]::Replace($text, '(?m)^\[FeatureSettings\]\r?\n', "[FeatureSettings]`n$exclude`n", 1)
+        if ($text -match '(?m)^\[FeatureSettings\]\r?\r\n') {
+            $text = [regex]::Replace($text, '(?m)^\[FeatureSettings\]\r?\r\n', "[FeatureSettings]`n$exclude`n", 1)
         } else {
             $text = $text.TrimEnd() + "`n`n[FeatureSettings]`n$exclude`n"
         }
@@ -149,15 +149,19 @@ function Test-GeminiKey([string]$key) {
         return "busy:$code"   # 429 / 5xx：key 應該沒問題，只是暫時忙線
     }
 }
-if ($needKey -and -not $NoKeyPrompt) {
-    Say ''
-    Say '請貼上你的 Gemini API key（在 Google AI Studio 申請，以 AIza 開頭）。' 'Cyan'
-    Say '  在這個視窗按滑鼠右鍵即可貼上；畫面不會顯示 key。直接按 Enter 可略過、之後手動填。'
+# 讀出設定檔裡 gemini 的 key（只在記憶體裡比對，不顯示）
+function Get-CurrentKey {
+    $m = [regex]::Match([IO.File]::ReadAllText($cfgDst), '(?m)^\s*api_key\s*=\s*"([^"]*)"')
+    if ($m.Success) { return $m.Groups[1].Value } else { return $null }
+}
+# 讓使用者貼上 key、測試、寫入；成功回傳 $true，按 Enter 略過回傳 $false
+function Read-ApiKey([string]$oldValue) {
     for ($try = 1; $try -le 3; $try++) {
         $sec = Read-Host -AsSecureString 'API key'
-        $key = [Runtime.InteropServices.Marshal]::PtrToStringBSTR(
-            [Runtime.InteropServices.Marshal]::SecureStringToBSTR($sec)).Trim()
-        if ($key -eq '') { break }
+        $bstr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($sec)
+        try { $key = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($bstr).Trim() }
+        finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($bstr) }
+        if ($key -eq '') { return $false }
         if ($key -notmatch '^[A-Za-z0-9_\-]{20,}$') {
             Say '  格式不對（只能有英數字、- 和 _），請重新貼上。' 'Red'; continue
         }
@@ -165,7 +169,7 @@ if ($needKey -and -not $NoKeyPrompt) {
         $r = Test-GeminiKey $key
         if ($r -eq 'invalid') { Say '  Gemini 說這個 key 無效，請確認有完整複製後重新貼上。' 'Red'; continue }
         $cfg = [IO.File]::ReadAllText($cfgDst)
-        $cfg = $cfg.Replace('PASTE-YOUR-GEMINI-API-KEY-HERE', $key)
+        $cfg = $cfg.Replace("api_key = `"$oldValue`"", "api_key = `"$key`"")
         [IO.File]::WriteAllText($cfgDst, $cfg, (New-Object Text.UTF8Encoding($false)))
         $key = $null
         switch -Wildcard ($r) {
@@ -173,10 +177,33 @@ if ($needKey -and -not $NoKeyPrompt) {
             'offline' { Say '✓ API key 已寫入 Kobo（電腦連不上 Gemini，所以沒有測試）' 'Yellow' }
             'busy*'   { Say "✓ API key 已寫入 Kobo（Gemini 目前忙線 $($r.Substring(5))，稍後再試即可）" 'Yellow' }
         }
-        $needKey = $false
-        break
+        return $true
     }
-    $key = $null
+    Say '  已略過，可以之後再執行一次安裝程式。' 'Yellow'
+    return $false
+}
+
+if (-not $NoKeyPrompt) {
+    Say ''
+    if ($needKey) {
+        Say '請貼上你的 Gemini API key（在 Google AI Studio 申請，以 AIza 開頭）。' 'Cyan'
+        Say '  在這個視窗按滑鼠右鍵即可貼上；畫面不會顯示 key。直接按 Enter 可略過、之後手動填。'
+        if (Read-ApiKey 'PASTE-YOUR-GEMINI-API-KEY-HERE') { $needKey = $false }
+    } else {
+        $cur = Get-CurrentKey
+        Say '檢查目前的 Gemini API key...'
+        $r = if ($cur) { Test-GeminiKey $cur } else { 'invalid' }
+        $cur2 = $cur; $cur = $null
+        switch -Wildcard ($r) {
+            'ok'      { Say '✓ 目前的 API key 可以正常使用' 'Green' }
+            'invalid' { Say '! 目前的 API key 無效（可能已刪除或過期），建議更換。' 'Red' }
+            'offline' { Say '  電腦連不上 Gemini，無法測試目前的 key。' 'Yellow' }
+            'busy*'   { Say "  Gemini 目前忙線（$($r.Substring(5))），目前的 key 應該沒問題。" 'Yellow' }
+        }
+        Say '要更換 API key 嗎？貼上新的 key（按滑鼠右鍵），或直接按 Enter 保留原本的。' 'Cyan'
+        if (-not (Read-ApiKey $cur2)) { Say '✓ 保留原本的 API key' }
+        $cur2 = $null
+    }
 }
 
 # 6. 精簡版介面補丁
