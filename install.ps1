@@ -159,11 +159,14 @@ function Read-ApiKey([string]$oldValue) {
     for ($try = 1; $try -le 3; $try++) {
         $sec = Read-Host -AsSecureString 'API key'
         $bstr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($sec)
-        try { $key = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($bstr).Trim() }
+        try { $key = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($bstr) }
         finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($bstr) }
+        # 去掉空白、換行與前後引號（複製時常會多帶到）；key 本身的格式交給 Gemini 判斷
+        $key = ($key -replace '\s', '').Trim([char[]]'"''`,;')
+        $key = ($key -replace '^(?i)api_?key[:=]', '').Trim([char[]]'"''`,;')
         if ($key -eq '') { return $false }
-        if ($key -notmatch '^[A-Za-z0-9_\-]{20,}$') {
-            Say '  格式不對（只能有英數字、- 和 _），請重新貼上。' 'Red'; continue
+        if ($key -notmatch '^[^"''\\]{20,300}$') {
+            Say "  看起來不像 API key（長度 $($key.Length)，或含有引號、反斜線），請只複製 key 本身後重新貼上。" 'Red'; continue
         }
         Say '  測試 key 中...'
         $r = Test-GeminiKey $key
@@ -186,7 +189,7 @@ function Read-ApiKey([string]$oldValue) {
 if (-not $NoKeyPrompt) {
     Say ''
     if ($needKey) {
-        Say '請貼上你的 Gemini API key（在 Google AI Studio 申請，以 AIza 開頭）。' 'Cyan'
+        Say '請貼上你的 Gemini API key（在 Google AI Studio 申請）。' 'Cyan'
         Say '  在這個視窗按滑鼠右鍵即可貼上；畫面不會顯示 key。直接按 Enter 可略過、之後手動填。'
         if (Read-ApiKey 'PASTE-YOUR-GEMINI-API-KEY-HERE') { $needKey = $false }
     } else {
