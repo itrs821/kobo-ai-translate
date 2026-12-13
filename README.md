@@ -17,7 +17,8 @@
 1. 下載這個專案：右上角綠色 **Code → Download ZIP**，解壓縮。
 2. Kobo 用 USB 接上電腦，在 Kobo 上點「**連接**」。
 3. 雙擊 **`install.bat`**。第一次會自動下載 NickelMenu 與 KOReader（約 40 MB），等出現「安裝完成」。
-4. 照畫面提示，用記事本打開 Kobo 上的 `configuration.lua`，把 `PASTE-YOUR-GEMINI-API-KEY-HERE` 換成你的 key（引號保留），存檔。
+4. 畫面要求時貼上你的 Gemini API key（在視窗按**滑鼠右鍵**貼上，畫面不會顯示），安裝程式會先測試 key 能不能用，再寫進 Kobo。
+   想之後再填也可以直接按 Enter，照畫面提示手動編輯 `configuration.lua`。
 5. 安全移除 Kobo、拔掉 USB。Kobo 會自動安裝並重開機，完成後**再手動重開一次**。
 6. 打開任何一本書，長按選取文字 →「**AI 翻譯**」。
 
@@ -37,7 +38,7 @@
 | [NickelMenu](https://github.com/pgaskin/NickelMenu)（自動下載） | 在選字選單加入「AI 翻譯」 |
 | [KOReader](https://github.com/koreader/koreader)（自動下載） | 借用它的 luajit 與 HTTPS 元件當翻譯引擎，不顯示入口 |
 | [Assistant](https://github.com/omer-faruq/assistant.koplugin) 外掛 `package/assistant.koplugin/` | 存放 Gemini API key 的設定檔 |
-| `package/ai-translate/` | 呼叫 Gemini 的程式：先用 `gemini-flash-lite-latest`，忙線時改用設定檔裡的模型；整個流程控制在 10 秒內 |
+| `package/ai-translate/` | 呼叫 Gemini 的程式：先用 `gemini-flash-lite-latest`，忙線時改用設定檔裡的模型；整個流程控制在 10 秒內。對話框上方顯示原文，遇到俚語或特殊語氣會加「註：」簡短說明 |
 | `package/nm/ai-reader` | NickelMenu 設定：加「AI 翻譯」、隱藏底部按鈕 |
 | `package/patches/` | KOReader 精簡介面（只在恢復底部按鈕、改用 KOReader 時才有作用） |
 
@@ -46,6 +47,10 @@
 ## 進階：恢復底部「AI Reader」按鈕（KOReader）
 
 編輯 Kobo 上的 `.adds/nm/ai-reader`，照檔案裡的說明改 3 行，存檔後重開機。
+
+## 致謝
+
+提示詞格式與「同時顯示原文」參考了 [Kobo 串接 Gemini 翻譯教學](https://shigi.vercel.app/kobo-gemini)（Cloudflare Workers 做法）。
 
 ## 授權
 

@@ -81,8 +81,23 @@ local https = require("ssl.https")
 local ltn12 = require("ltn12")
 local json = require("dkjson")
 
-local prompt = "把下面的文字翻譯成自然流暢的繁體中文（台灣用語）。"
-    .. "只輸出譯文，不要加任何解釋、標題或引號。\n\n" .. text
+local prompt = "你是專業的文學與口語翻譯助手。請把下面的原文翻譯成自然流暢的繁體中文（台灣用語）。\n"
+    .. "格式要求：\n"
+    .. "1. 先直接給出譯文。\n"
+    .. "2. 若原文有俚語、慣用語、雙關或微妙的語氣，空一行後用「註：」開頭，以 1～2 句簡短說明；沒有就省略。\n"
+    .. "3. 純文字輸出，不要用 Markdown 符號（如 ** 或 #），不要加開場白、標題或引號。\n\n"
+    .. "原文：\n" .. text
+
+-- 對話框上方顯示的原文（太長就截斷）
+local function preview(s)
+    s = s:gsub("%s+", " ")
+    local cut = utf8cut(s, 180)
+    if #cut < #s then cut = cut .. "…" end
+    return cut
+end
+local function show(result)
+    finish("「" .. preview(text) .. "」\n────────\n" .. result)
+end
 
 local function call(model, thinking_off)
     local remaining = BUDGET - elapsed()
@@ -158,7 +173,8 @@ for _, model in ipairs(models) do
             end
         end
         local result = table.concat(parts):gsub("^%s+", ""):gsub("%s+$", "")
-        if result ~= "" then finish(result) end
+        result = result:gsub("%*%*", ""):gsub("\n%s*#+%s*", "\n") -- 萬一模型還是用了 Markdown
+        if result ~= "" then show(result) end
         finish("Gemini 沒有回傳譯文" .. (cand and cand.finishReason and ("（" .. cand.finishReason .. "）") or "") .. "。")
     elseif code == 400 and tostring(errmsg(resp)):lower():find("api key") then
         finish("Gemini API key 無效，請檢查 configuration.lua 裡的 key。")

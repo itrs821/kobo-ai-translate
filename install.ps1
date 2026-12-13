@@ -2,7 +2,10 @@
 # 用法：Kobo 用 USB 接上電腦並點「連接」後，雙擊 install.bat（或執行這個腳本）。
 # 不會放入 API key；已經填好 key 的設定檔不會被覆蓋。
 
-param([string]$Target)  # 測試用：指定 Kobo 根目錄；平常不用填
+param(
+    [string]$Target,      # 測試用：指定 Kobo 根目錄；平常不用填
+    [switch]$NoKeyPrompt  # 測試用：不詢問 API key
+)
 
 $ErrorActionPreference = 'Stop'
 $pkg = Join-Path $PSScriptRoot 'package'
@@ -127,6 +130,53 @@ if ($savedCfg) {
 } else {
     Say '✓ AI 翻譯外掛：已安裝' 'Green'
     $needKey = $true
+}
+
+# 5b. 詢問並測試 Gemini API key（key 只寫進 Kobo 上的設定檔，不會顯示或另存）
+function Test-GeminiKey([string]$key) {
+    [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+    $body = '{"contents":[{"parts":[{"text":"Reply with OK"}]}]}'
+    $url = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-lite-latest:generateContent'
+    try {
+        Invoke-RestMethod $url -Method Post -Body $body -ContentType 'application/json' `
+            -Headers @{ 'x-goog-api-key' = $key } -TimeoutSec 20 -UseBasicParsing | Out-Null
+        return 'ok'
+    } catch {
+        $resp = $_.Exception.Response
+        if (-not $resp) { return 'offline' }
+        $code = [int]$resp.StatusCode
+        if ($code -in 400, 401, 403) { return 'invalid' }
+        return "busy:$code"   # 429 / 5xx：key 應該沒問題，只是暫時忙線
+    }
+}
+if ($needKey -and -not $NoKeyPrompt) {
+    Say ''
+    Say '請貼上你的 Gemini API key（在 Google AI Studio 申請，以 AIza 開頭）。' 'Cyan'
+    Say '  在這個視窗按滑鼠右鍵即可貼上；畫面不會顯示 key。直接按 Enter 可略過、之後手動填。'
+    for ($try = 1; $try -le 3; $try++) {
+        $sec = Read-Host -AsSecureString 'API key'
+        $key = [Runtime.InteropServices.Marshal]::PtrToStringBSTR(
+            [Runtime.InteropServices.Marshal]::SecureStringToBSTR($sec)).Trim()
+        if ($key -eq '') { break }
+        if ($key -notmatch '^[A-Za-z0-9_\-]{20,}$') {
+            Say '  格式不對（只能有英數字、- 和 _），請重新貼上。' 'Red'; continue
+        }
+        Say '  測試 key 中...'
+        $r = Test-GeminiKey $key
+        if ($r -eq 'invalid') { Say '  Gemini 說這個 key 無效，請確認有完整複製後重新貼上。' 'Red'; continue }
+        $cfg = [IO.File]::ReadAllText($cfgDst)
+        $cfg = $cfg.Replace('PASTE-YOUR-GEMINI-API-KEY-HERE', $key)
+        [IO.File]::WriteAllText($cfgDst, $cfg, (New-Object Text.UTF8Encoding($false)))
+        $key = $null
+        switch -Wildcard ($r) {
+            'ok'      { Say '✓ API key 測試成功，已寫入 Kobo' 'Green' }
+            'offline' { Say '✓ API key 已寫入 Kobo（電腦連不上 Gemini，所以沒有測試）' 'Yellow' }
+            'busy*'   { Say "✓ API key 已寫入 Kobo（Gemini 目前忙線 $($r.Substring(5))，稍後再試即可）" 'Yellow' }
+        }
+        $needKey = $false
+        break
+    }
+    $key = $null
 }
 
 # 6. 精簡版介面補丁
