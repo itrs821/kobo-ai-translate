@@ -24,8 +24,46 @@ local function log(s)
     if f then f:write(os.date("%m-%d %H:%M:%S "), string.format("[%.1fs] ", elapsed()), s, "\n"); f:close() end
 end
 
+-- NickelMenu 的對話框不會自動換行，所以自己換行。
+-- 寬度單位：英數字 1 格、中文等全形字 2 格；Forma 一行約可放 72 格，留點餘裕。
+local WRAP = 62
+local function wrap_line(line)
+    local out, cur, curw = {}, {}, 0
+    local last_space -- cur 裡最後一個空白的位置（英文盡量在空白處斷行）
+    for ch in line:gmatch("[^\128-\191][\128-\191]*") do
+        local w = (#ch == 1) and 1 or 2
+        if curw + w > WRAP and #cur > 0 then
+            if ch ~= " " and last_space and last_space > 1 then
+                local head = table.concat(cur, "", 1, last_space - 1)
+                local tail = {}
+                for i = last_space + 1, #cur do tail[#tail + 1] = cur[i] end
+                out[#out + 1] = head
+                cur, curw = tail, 0
+                for _, c in ipairs(cur) do curw = curw + ((#c == 1) and 1 or 2) end
+            else
+                out[#out + 1] = table.concat(cur)
+                cur, curw = {}, 0
+            end
+            last_space = nil
+            for i, c in ipairs(cur) do if c == " " then last_space = i end end
+            if ch == " " and #cur == 0 then goto continue end
+        end
+        cur[#cur + 1] = ch
+        curw = curw + w
+        if ch == " " then last_space = #cur end
+        ::continue::
+    end
+    out[#out + 1] = table.concat(cur)
+    return table.concat(out, "\n")
+end
+local function wrap(s)
+    local lines = {}
+    for line in (s .. "\n"):gmatch("(.-)\r?\n") do lines[#lines + 1] = wrap_line(line) end
+    return table.concat(lines, "\n")
+end
+
 local function finish(msg)
-    io.write(msg, "\n")
+    io.write(wrap(msg), "\n")
     log("done: " .. msg:sub(1, 160):gsub("\n", " "))
     os.exit(0) -- 一律回傳成功，NickelMenu 才會把訊息顯示出來
 end
@@ -89,14 +127,16 @@ local prompt = "你是專業的文學與口語翻譯助手。請把下面的原�
     .. "原文：\n" .. text
 
 -- 對話框上方顯示的原文（太長就截斷）
+-- 原文只顯示前 2 行，其餘用「…」代替，把空間留給譯文
 local function preview(s)
-    s = s:gsub("%s+", " ")
-    local cut = utf8cut(s, 180)
-    if #cut < #s then cut = cut .. "…" end
-    return cut
+    s = "「" .. s:gsub("%s+", " ") .. "」"
+    local lines = {}
+    for l in (wrap_line(s) .. "\n"):gmatch("(.-)\n") do lines[#lines + 1] = l end
+    if #lines <= 2 then return table.concat(lines, "\n") end
+    return lines[1] .. "\n" .. utf8cut(lines[2], #lines[2] - 6) .. "…」"
 end
 local function show(result)
-    finish("「" .. preview(text) .. "」\n────────\n" .. result)
+    finish(preview(text) .. "\n────────\n" .. result)
 end
 
 local function call(model, thinking_off)
